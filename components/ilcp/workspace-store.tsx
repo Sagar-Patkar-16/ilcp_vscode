@@ -166,6 +166,7 @@ interface WorkspaceContextValue {
   createDocument: (input: NewDocumentInput) => ControlledDocument
   transitionDocument: (id: string, key: DocumentTransitionKey, comment: string) => void
   recordDocumentReview: (id: string, reviewer: string, decision: ReviewDecision, comment: string) => void
+  verifyDocumentTraining: (id: string, comment: string) => void
   recordPeriodicReview: (id: string, comment: string) => void
   addDocumentComment: (id: string, comment: string) => void
   setTaskCompleted: (id: string, completed: boolean) => void
@@ -212,6 +213,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [documents, setDocuments] = useState(demoDocuments)
   const [tasks, setTasks] = useState(demoTasks)
   const [notifications, setNotifications] = useState(demoNotifications)
+  const pushNotification = useCallback((title: string, body: string, href: string) => {
+    setNotifications((current) => [
+      { id: uid('notif'), title, body, createdAt: new Date().toISOString(), href, read: false },
+      ...current,
+    ])
+  }, [])
 
   const appendDeviationAudit = useCallback((id: string, entry: AuditEntry) => {
     setDeviations((current) => current.map((d) => (d.id === id ? { ...d, audit: [entry, ...d.audit] } : d)))
@@ -764,6 +771,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             next = { ...next, nextReviewOn: undefined, history: d.history.map((h) => (h.supersededOn ? h : { ...h, supersededOn: now })) }
             break
         }
+        const notifMap: Partial<Record<DocumentTransitionKey, [string, string]>> = {
+          'submit-review': [`SOP submitted for review: ${id}`, `${CURRENT_USER.name} submitted ${id} draft for Reviewer assessment.`],
+          'return-to-draft': [`SOP returned to Initiator: ${id}`, `Reviewer marked ${id} Not-Satisfactory. Please provide corrections.`],
+          'send-to-approval': [`SOP sent to Head QA: ${id}`, `Reviewer marked ${id} Satisfactory and forwarded for Head QA authorization.`],
+          reject: [`Head QA requested comments: ${id}`, `Head QA marked ${id} Not-Satisfactory and returned it to Reviewer.`],
+          approve: [`SOP Authorized (75%) — TMS Integration: ${id}`, `Head QA authorized ${id}. Notification sent to Initiator, HOD & QA to schedule TMS training.`],
+          release: [`SOP Effective (100%) — Ready for Issuance: ${id}`, `${id} is now Effective. Earlier version is Obsolete and SOP Index is updated.`],
+        }
+        const msg = notifMap[key]
+        if (msg) pushNotification(msg[0], msg[1], `/documents/${id}`)
+
         return { ...next, audit: [auditEntry(action, { toStatus: transition.to, detail: comment || undefined }), ...d.audit] }
       }),
     [updateDocument],
@@ -781,6 +799,28 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         }
       }),
     [updateDocument],
+  )
+
+  const verifyDocumentTraining = useCallback(
+    (id: string, comment: string) => {
+      const now = new Date().toISOString()
+      updateDocument(id, (d) => {
+        if (d.status !== 'Approved') return d
+        return {
+          ...d,
+          tmsTrainingCompleted: true,
+          tmsTrainingCompletedBy: CURRENT_USER.name,
+          tmsTrainingCompletedAt: now,
+          audit: [auditEntry('TMS training verified complete (ready to make Effective)', { detail: comment || undefined }), ...d.audit],
+        }
+      })
+      pushNotification(
+        `TMS training complete: ${id}`,
+        `All applicable trainees completed TMS training for ${id}. QA can now verify and make the SOP Effective.`,
+        `/documents/${id}`,
+      )
+    },
+    [updateDocument, pushNotification],
   )
 
   const recordPeriodicReview = useCallback(
@@ -863,6 +903,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setTaskCompleted,
       markNotificationRead,
       markAllNotificationsRead,
+      verifyDocumentTraining
     }),
     [
       documents,

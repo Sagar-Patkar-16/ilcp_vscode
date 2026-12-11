@@ -296,6 +296,9 @@ export interface ControlledDocument {
   reviewIntervalMonths: number
   nextReviewOn?: string
   trainingRequired: boolean
+  tmsTrainingCompleted?: boolean
+  tmsTrainingCompletedBy?: string
+  tmsTrainingCompletedAt?: string
   linkedRecords: string[]
   reviews: DocumentReview[]
   history: DocumentRevision[]
