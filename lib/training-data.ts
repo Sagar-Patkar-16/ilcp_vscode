@@ -953,3 +953,87 @@ export function historyRows() {
 }
 
 export const TODAY = DEMO_TODAY
+
+
+/* ------------------------------------------------------------------ */
+/* TMS My Work, SOP Reading Timer & Auto-Evaluation Store (Demo)       */
+/* ------------------------------------------------------------------ */
+
+export interface MyWorkTrainingTask {
+  id: string
+  trainingId: string
+  sopNumber: string
+  sopTitle: string
+  sopVersion: string
+  department: string
+  assignedTo: string
+  assignedBy: string
+  dueDate: string
+  readingTimerSeconds: number
+  questions: Question[]
+  status: 'Pending' | 'Completed' | 'Needs Review'
+  score?: number
+  certificateNo?: string
+  completedAt?: string
+}
+
+const MY_WORK_KEY = 'ilcp.tms.my-work.v1'
+
+export const DUMMY_MY_WORK_TASKS: MyWorkTrainingTask[] = [
+  {
+    id: 'MW-TRN-001',
+    trainingId: 'TRN-26-041',
+    sopNumber: 'SOP-QA-042',
+    sopTitle: 'Deviation and incident management — initial training',
+    sopVersion: '1.0',
+    department: 'Quality Assurance',
+    assignedTo: 'QA Team (Sarah Miller)',
+    assignedBy: 'Dr. Meera Iyer',
+    dueDate: '2026-10-20',
+    readingTimerSeconds: 15,
+    questions: QUESTION_BANK['SOP-QA-042'],
+    status: 'Pending',
+  },
+  {
+    id: 'MW-TRN-002',
+    trainingId: 'TRN-26-036',
+    sopNumber: 'SOP-QC-009',
+    sopTitle: 'Glassware cleaning v2.0 — refresher',
+    sopVersion: '2.0',
+    department: 'Quality Control',
+    assignedTo: 'QC Analysts',
+    assignedBy: 'Sarah Chen',
+    dueDate: '2026-10-25',
+    readingTimerSeconds: 15,
+    questions: QUESTION_BANK['SOP-QC-009'],
+    status: 'Pending',
+  },
+]
+
+export function getMyWorkTasks(): MyWorkTrainingTask[] {
+  if (typeof window === 'undefined') return DUMMY_MY_WORK_TASKS
+  try {
+    const raw = window.localStorage.getItem(MY_WORK_KEY)
+    if (!raw) return DUMMY_MY_WORK_TASKS
+    const parsed = JSON.parse(raw) as MyWorkTrainingTask[]
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DUMMY_MY_WORK_TASKS
+  } catch {
+    return DUMMY_MY_WORK_TASKS
+  }
+}
+
+export function addMyWorkTask(task: MyWorkTrainingTask) {
+  if (typeof window === 'undefined') return
+  const current = getMyWorkTasks()
+  const next = [task, ...current.filter((t) => t.id !== task.id)]
+  window.localStorage.setItem(MY_WORK_KEY, JSON.stringify(next))
+}
+
+export function updateMyWorkTaskResult(
+  taskId: string,
+  result: { status: MyWorkTrainingTask['status']; score: number; certificateNo?: string; completedAt: string },
+) {
+  if (typeof window === 'undefined') return
+  const next = getMyWorkTasks().map((t) => (t.id === taskId ? { ...t, ...result } : t))
+  window.localStorage.setItem(MY_WORK_KEY, JSON.stringify(next))
+}

@@ -674,10 +674,18 @@ const handleToggleDept = (dept: string, checked: boolean) => {
     <span className="text-xs text-muted-foreground">
       Training assigned in DMS. Upload this training package directly into TMS to schedule the session.
     </span>
-    <Button size="sm" render={<Link href={`/training/new?doc=${encodeURIComponent(r.recordId || r.prepFields.docNumber || r.id)}`} />} nativeButton={false}>
-      <Upload data-icon="inline-start" />
-      Upload in TMS
-    </Button>
+    <Button
+  size="sm"
+  render={
+    <Link
+      href={`/training/new?doc=${encodeURIComponent(r.recordId || r.prepFields.docNumber || r.fields.proposedNumber || r.id)}&title=${encodeURIComponent(r.fields.docTitle || r.title)}&dept=${encodeURIComponent(r.trainingPlan.departments.join(', ') || r.fields.department || '')}`}
+    />
+  }
+  nativeButton={false}
+>
+  <Upload data-icon="inline-start" />
+  Upload in TMS
+</Button>
   </div>
 )}
 
