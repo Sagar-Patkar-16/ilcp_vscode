@@ -24,12 +24,22 @@ export interface CpRecordContext {
   snapshot: Record<string, string>
 }
 
+// export function useCpAccess(module: CpModule) {
+//   const signer = useSigner()
+//   const canAct = signer.canSign && canWrite(signer.role, CP_MODULES[module].href)
+//   const isApprover = canAct && (signer.role === 'QA Manager' || signer.role === 'Super Admin')
+//   return { signer, canAct, isApprover }
+// }
+
+
 export function useCpAccess(module: CpModule) {
   const signer = useSigner()
   const canAct = signer.canSign && canWrite(signer.role, CP_MODULES[module].href)
+  const isQa = canAct && signer.role === 'QA Manager'
   const isApprover = canAct && (signer.role === 'QA Manager' || signer.role === 'Super Admin')
-  return { signer, canAct, isApprover }
+  return { signer, canAct, isApprover, isQa }
 }
+
 
 export function missingRequired(defs: FieldDef[], values: Record<string, string>) {
   const errors: Record<string, string> = {}

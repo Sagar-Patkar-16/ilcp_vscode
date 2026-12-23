@@ -1,5 +1,6 @@
 'use client'
 
+
 import { useId, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { AlertTriangle, ArrowRightLeft, CheckCheck, Link2, MessageSquarePlus, Printer, ShieldCheck, UserRound } from 'lucide-react'
@@ -8,7 +9,10 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+//import { Sheet, SheetContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/sheet'
+import Link from 'next/link'
+import { Upload } from 'lucide-react'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -70,15 +74,27 @@ export function CpStatusBadge({ request }: { request: CpRequest }) {
 
 const REVIEWER_TONES: Record<Reviewer['status'], StatusTone> = { Pending: 'neutral', Accepted: 'info', Completed: 'success', 'Modification Requested': 'warning', Rejected: 'danger' }
 
+// export function CpRequestSheet({ requestId, onClose, onOpen, onReprint }: { requestId: string | null; onClose: () => void; onOpen: (id: string) => void; onReprint: (parent: CpRequest) => void }) {
+//   const cp = useCp()
+//   const request = requestId ? getRequest(cp, requestId) : undefined
+//   return (
+//     <Sheet open={Boolean(request)} onOpenChange={(o) => !o && onClose()}>
+//       <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-3xl">
+//         {request && <SheetBody key={request.id} request={request} onOpen={onOpen} onReprint={onReprint} />}
+//       </SheetContent>
+//     </Sheet>
+//   )
+// }
+
 export function CpRequestSheet({ requestId, onClose, onOpen, onReprint }: { requestId: string | null; onClose: () => void; onOpen: (id: string) => void; onReprint: (parent: CpRequest) => void }) {
   const cp = useCp()
   const request = requestId ? getRequest(cp, requestId) : undefined
   return (
-    <Sheet open={Boolean(request)} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-3xl">
+    <Dialog open={Boolean(request)} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] w-full overflow-y-auto sm:max-w-4xl">
         {request && <SheetBody key={request.id} request={request} onOpen={onOpen} onReprint={onReprint} />}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -94,10 +110,24 @@ function Block({ title, children, action }: { title: string; children: ReactNode
   )
 }
 
+const DEPT_EMPLOYEES: Record<string, string[]> = {
+  'Quality assurance': ['Sarah Miller', 'Sarah Chen', 'Neha Joshi'],
+  'Quality control': ['Priya Nair', 'Arjun Rao', 'Ananya Desai', 'Rachel Chen'],
+  Manufacturing: ['Vikram Shah', 'Rohit Kulkarni', 'J. Morris'],
+  IT: ['A. Patel', 'D. Okafor'],
+  'Regulatory affairs': ['Sarah Miller', 'Priya Nair'],
+  Warehouse: ['J. Morris', 'Rohit Kulkarni'],
+  'R&D': ['A. Patel', 'Rachel Chen'],
+}
+const ALL_DEPT_EMPLOYEES = [...new Set(Object.values(DEPT_EMPLOYEES).flat())]
+
+
+
 function SheetBody({ request: r, onOpen, onReprint }: { request: CpRequest; onOpen: (id: string) => void; onReprint: (parent: CpRequest) => void }) {
   const cfg = CP_MODULES[r.module]
   const cp = useCp()
-  const { signer, canAct, isApprover } = useCpAccess(r.module)
+  // const { signer, canAct, isApprover } = useCpAccess(r.module)
+  const { signer, canAct, isApprover, isQa } = useCpAccess(r.module)
   const [esign, setEsign] = useState<EsignRequest | null>(null)
   const sign = (activity: string, reasons: string[], opts: Omit<EsignRequest, 'recordId' | 'module' | 'activity' | 'reasons'>) => setEsign({ recordId: r.id, module: cfg.esign, activity: `${activity} – ${r.id}`, reasons, ...opts })
 
@@ -121,6 +151,29 @@ function SheetBody({ request: r, onOpen, onReprint }: { request: CpRequest; onOp
   const [trJustification, setTrJustification] = useState('')
   const [trDepts, setTrDepts] = useState<string[]>(() => (r.prepFields.impactedDepts || r.fields.impactedDepts || r.fields.department || '').split(',').map((s) => s.trim()).filter((d) => (DEPARTMENT_OPTIONS as readonly string[]).includes(d)))
   const [trainees, setTrainees] = useState<string[]>([])
+
+  const allDeptsSelected = trDepts.length === DEPARTMENT_OPTIONS.length
+const visibleEmployees = allDeptsSelected
+  ? ALL_DEPT_EMPLOYEES
+  : [...new Set(trDepts.flatMap((d) => DEPT_EMPLOYEES[d] ?? []))]
+
+const handleToggleAllDepts = (checked: boolean) => {
+  if (checked) {
+    setTrDepts([...DEPARTMENT_OPTIONS])
+    setTrainees(ALL_DEPT_EMPLOYEES)
+  } else {
+    setTrDepts([])
+    setTrainees([])
+  }
+}
+
+const handleToggleDept = (dept: string, checked: boolean) => {
+  const nextDepts = checked ? [...trDepts, dept] : trDepts.filter((x) => x !== dept)
+  setTrDepts(nextDepts)
+  const nextEmps = [...new Set(nextDepts.flatMap((d) => DEPT_EMPLOYEES[d] ?? []))]
+  setTrainees(nextEmps)
+}
+
   const [trDue, setTrDue] = useState('')
   const [trMaterial, setTrMaterial] = useState('')
   const [pubNumber, setPubNumber] = useState(r.prepFields.docNumber || r.recordId || r.fields.proposedNumber || '')
@@ -371,17 +424,17 @@ function SheetBody({ request: r, onOpen, onReprint }: { request: CpRequest; onOp
 
   return (
     <>
-      <SheetHeader className="gap-2 border-b">
+      <DialogHeader className="gap-2 border-b">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs text-muted-foreground">{r.id}</span>
           <CpStatusBadge request={r} />
           {r.version !== undefined && <StatusBadge tone="neutral">Version {r.version}</StatusBadge>}
         </div>
-        <SheetTitle className="text-pretty">{r.title}</SheetTitle>
-        <SheetDescription>
+        <DialogTitle className="text-pretty">{r.title}</DialogTitle>
+        <DialogDescription>
           {cfg.label} · {cfg.processTitles[r.process]}
-        </SheetDescription>
-      </SheetHeader>
+        </DialogDescription>
+      </DialogHeader>
 
       <div className="flex flex-col gap-4 px-4 pb-6">
         <WorkflowTimeline steps={steps} label={`${r.id} workflow`} />
@@ -616,6 +669,19 @@ function SheetBody({ request: r, onOpen, onReprint }: { request: CpRequest; onOp
                   <Meta label="Assigned by" value={`${r.trainingPlan.assignedBy} · ${formatDate(r.trainingPlan.assignedAt)}`} />
                   <Meta label="Departments" value={r.trainingPlan.departments.join(', ') || '—'} />
                 </dl>
+                {r.trainingPlan.required && (
+  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2">
+    <span className="text-xs text-muted-foreground">
+      Training assigned in DMS. Upload this training package directly into TMS to schedule the session.
+    </span>
+    <Button size="sm" render={<Link href={`/training/new?doc=${encodeURIComponent(r.recordId || r.prepFields.docNumber || r.id)}`} />} nativeButton={false}>
+      <Upload data-icon="inline-start" />
+      Upload in TMS
+    </Button>
+  </div>
+)}
+
+
                 {r.trainingPlan.justification && <ReadValue label="Justification" value={r.trainingPlan.justification} />}
                 {r.trainingPlan.material && <ReadValue label="Training material" value={r.trainingPlan.material} />}
                 {r.trainingPlan.trainees.length > 0 && (
@@ -654,7 +720,7 @@ function SheetBody({ request: r, onOpen, onReprint }: { request: CpRequest; onOp
                   </div>
                 )}
               </div>
-            ) : r.stage === 'training' && canAct && (r.assignee === signer.name || isApprover) ? (
+            ) : r.stage === 'training' && isQa ? (
               <div className="flex flex-col gap-4">
                 <Field data-invalid={Boolean(errors.trRequired) || undefined} className="sm:max-w-xs">
                   <FieldLabel htmlFor={`${ids}-trreq`}>Training required</FieldLabel>
@@ -668,7 +734,7 @@ function SheetBody({ request: r, onOpen, onReprint }: { request: CpRequest; onOp
                 </Field>
                 {trRequired === 'Yes' && (
                   <>
-                    <fieldset className="flex flex-col gap-2">
+                    {/* <fieldset className="flex flex-col gap-2">
                       <legend className="mb-2 text-sm font-medium">Impacted departments</legend>
                       <div className="grid gap-2 sm:grid-cols-3">
                         {DEPARTMENT_OPTIONS.map((d) => (
@@ -694,7 +760,47 @@ function SheetBody({ request: r, onOpen, onReprint }: { request: CpRequest; onOp
                         ))}
                       </div>
                       {errors.trainees && <p className="text-sm text-destructive">{errors.trainees}</p>}
-                    </fieldset>
+                    </fieldset> */}
+
+                    <fieldset className="flex flex-col gap-2">
+  <legend className="mb-2 text-sm font-medium">Impacted departments</legend>
+  <div className="grid gap-2 sm:grid-cols-3">
+    <Field orientation="horizontal">
+      <Checkbox id={`${ids}-dept-all`} checked={allDeptsSelected} onCheckedChange={(v) => handleToggleAllDepts(Boolean(v))} />
+      <FieldLabel htmlFor={`${ids}-dept-all`} className="font-medium">
+        All departments
+      </FieldLabel>
+    </Field>
+    {DEPARTMENT_OPTIONS.map((d) => (
+      <Field key={d} orientation="horizontal">
+        <Checkbox id={`${ids}-dept-${d}`} checked={trDepts.includes(d)} onCheckedChange={(v) => handleToggleDept(d, Boolean(v))} />
+        <FieldLabel htmlFor={`${ids}-dept-${d}`} className="font-normal">
+          {d}
+        </FieldLabel>
+      </Field>
+    ))}
+  </div>
+</fieldset>
+<fieldset className="flex flex-col gap-2">
+  <legend className="mb-2 text-sm font-medium">
+    Assign training to {visibleEmployees.length > 0 && <span className="font-normal text-muted-foreground">({trainees.length} selected)</span>}
+  </legend>
+  {visibleEmployees.length === 0 ? (
+    <p className="text-xs text-muted-foreground">Select one or more impacted departments (or All departments) to view and auto-select employees.</p>
+  ) : (
+    <div className="grid gap-2 sm:grid-cols-3">
+      {visibleEmployees.map((n) => (
+        <Field key={n} orientation="horizontal">
+          <Checkbox id={`${ids}-tr-${n}`} checked={trainees.includes(n)} onCheckedChange={(v) => setTrainees((l) => (v ? [...l, n] : l.filter((x) => x !== n)))} />
+          <FieldLabel htmlFor={`${ids}-tr-${n}`} className="font-normal">
+            {n}
+          </FieldLabel>
+        </Field>
+      ))}
+    </div>
+  )}
+  {errors.trainees && <p className="text-sm text-destructive">{errors.trainees}</p>}
+</fieldset>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <Field data-invalid={Boolean(errors.trDue) || undefined}>
                         <FieldLabel htmlFor={`${ids}-trdue`}>Training due date</FieldLabel>
